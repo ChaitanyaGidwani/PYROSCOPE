@@ -1,0 +1,48 @@
+# --- PYROSCOPE ---
+
+# Generated + cached demo data. Regenerate with `make data`.
+# Nothing in data/ is committed except the placeholder.
+data/*
+!data/.gitkeep
+
+# Cached upstream pulls (FIRMS / S5P / S2) land here on first run and are
+# replayed offline thereafter. Never commit.
+cache/
+*.gpkg
+*.parquet
+*.tif
+*.tiff
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend (web/ is wired up in a later prompt)
+node_modules/
+web/dist/
+web/.vite/
+npm-debug.log*
+
+# Secrets — the demo needs none, keep it that way
+.env
+.env.*
+*.key
+
+# OS / editor
+.DS_Store
+*.swp
+
+# Internal demo scripts
+docs/DEMO_SCRIPT.md

@@ -1,0 +1,34 @@
+# PYROSCOPE — demo-night dependencies
+#
+# NOTE: scripts/generate_demo_data.py deliberately needs only numpy + pandas
+# (+ pyarrow for the optional Parquet copy) so the dataset can be regenerated
+# on a bare laptop with no geospatial stack installed.
+
+# --- core ---
+numpy>=1.24
+pandas>=2.0
+pyarrow>=14.0          # Parquet time-series store (stands in for TimescaleDB)
+
+# --- geospatial (stage 1 + 2) ---
+shapely>=2.0
+geopandas>=0.14        # GeoPackage read/write (stands in for PostGIS)
+h3>=3.7                # Uber H3 spatial indexing
+pyproj>=3.6
+
+# --- analytical core (stage 3) ---
+scikit-learn>=1.3      # optional: reference DBSCAN. Engine A ships its own
+                       # ST-DBSCAN (numpy only) because sklearn has no
+                       # spatio-temporal neighbour predicate.
+lightgbm>=4.0          # Engine B classifier
+                       # macOS: also needs the OpenMP runtime -> `brew install libomp`
+                       # (the wheel ships a dylib that links against libomp)
+scipy>=1.11            # MAD / robust statistics for Engine C
+
+# --- serving (stage 4) ---
+fastapi>=0.110
+uvicorn[standard]>=0.27
+websockets>=12.0
+pydantic>=2.5
+
+# --- dev ---
+pytest>=7.4
