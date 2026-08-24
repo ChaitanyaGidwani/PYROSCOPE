@@ -1,0 +1,3 @@
+Basemap vector data: Natural Earth (naturalearthdata.com).
+Public domain (CC0). Clipped to the PYROSCOPE study area by
+scripts/fetch_basemap.py. No tile server is contacted at runtime.
