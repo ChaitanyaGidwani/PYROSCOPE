@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PYROSCOPE — Architecture</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #05080e; color: #e8f0fb;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 48px 56px; min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .header {
+    display: flex; align-items: center; gap: 18px; margin-bottom: 44px;
+  }
+  .brand-mark {
+    width: 36px; height: 36px; border-radius: 8px; flex: none;
+    background: radial-gradient(circle at 32% 28%, #ffce6a 0%, #ff6a2b 42%, #b1240f 100%);
+    box-shadow: 0 0 0 1px #3a1a0d, 0 0 18px rgba(255,106,43,.42);
+    position: relative;
+  }
+  .brand-mark::after {
+    content: ""; position: absolute; inset: 8px; border-radius: 50%;
+    background: radial-gradient(circle, #fff6d8 0%, rgba(255,214,120,0) 70%);
+  }
+  .brand-name { font-size: 22px; font-weight: 700; letter-spacing: .18em; }
+  .brand-sub { font-size: 10px; letter-spacing: .12em; color: #63768f; text-transform: uppercase; }
+  h2 {
+    font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+    color: #9db0c8; font-weight: 700; margin-bottom: 20px;
+  }
+  .synthetic {
+    font-size: 9px; letter-spacing: .13em; font-weight: 700; padding: 4px 10px;
+    border: 1px solid #6a4a12; color: #ffcf6b; background: rgba(255,190,70,.09);
+    border-radius: 4px; margin-left: auto;
+  }
+
+  /* ---------------------------------------------------------------- pipeline */
+  .pipeline {
+    display: flex; gap: 0; margin-bottom: 56px; position: relative;
+  }
+  .stage {
+    flex: 1; padding: 20px 18px 18px; position: relative;
+    border: 1px solid #1d2a3c; border-radius: 10px;
+    background: linear-gradient(180deg, #0d1420 0%, #0a1018 100%);
+  }
+  .stage + .stage { margin-left: 14px; }
+  .stage-num {
+    position: absolute; top: -13px; left: 16px;
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    font-family: ui-monospace, monospace; font-size: 12px; font-weight: 800;
+    background: #111a28; border: 2px solid #35d6f2; color: #35d6f2;
+    box-shadow: 0 0 10px rgba(53,214,242,.25);
+  }
+  .stage-title {
+    font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    margin-bottom: 10px; margin-top: 6px; color: #e8f0fb;
+  }
+  .stage-body { font-size: 11px; color: #9db0c8; line-height: 1.7; }
+  .stage-body strong { color: #35d6f2; font-weight: 600; }
+  .stage-body .tech {
+    display: inline-block; font-size: 9px; padding: 2px 6px; border-radius: 3px;
+    background: rgba(53,214,242,.09); border: 1px solid rgba(53,214,242,.2);
+    color: #35d6f2; font-family: ui-monospace, monospace; margin: 2px 1px;
+  }
+  .arrow-between {
+    position: absolute; top: 50%; width: 14px; right: -14px;
+    display: flex; align-items: center; z-index: 2;
+  }
+  .arrow-between svg { fill: #35d6f2; opacity: .6; }
+
+  /* ------------------------------------------------------------ flowchart */
+  .flowchart { margin-top: 12px; }
+  .flow-grid {
+    display: grid; grid-template-columns: 1fr; gap: 0;
+    position: relative; padding-left: 0;
+  }
+  .flow-row {
+    display: flex; align-items: stretch; gap: 16px; min-height: 52px;
+  }
+  .flow-connector {
+    width: 32px; flex: none; display: flex; flex-direction: column; align-items: center;
+    position: relative;
+  }
+  .flow-connector::before {
+    content: ""; width: 2px; flex: 1; background: #1d2a3c;
+  }
+  .flow-dot {
+    width: 14px; height: 14px; border-radius: 50%; flex: none;
+    border: 2px solid #2a3b52; background: #111a28; z-index: 1;
+  }
+  .flow-dot.start { border-color: #35d6f2; background: rgba(53,214,242,.16); }
+  .flow-dot.decision { border-color: #ffd45e; background: rgba(255,212,94,.14); border-radius: 3px; transform: rotate(45deg); }
+  .flow-dot.engine { border-color: #ff9838; background: rgba(255,152,56,.14); }
+  .flow-dot.alert { border-color: #ff3b5c; background: rgba(255,59,92,.18); }
+  .flow-dot.ok { border-color: #34e0a1; background: rgba(52,224,161,.14); }
+
+  .flow-card {
+    flex: 1; padding: 12px 16px; border-radius: 8px;
+    border: 1px solid #1d2a3c; background: #0d1420;
+    display: flex; flex-direction: column; justify-content: center;
+    margin-bottom: 6px;
+  }
+  .flow-card.highlight { border-color: #35d6f2; background: rgba(53,214,242,.04); }
+  .flow-card.alert-card { border-color: rgba(255,59,92,.4); background: rgba(255,59,92,.04); }
+  .flow-card.ok-card { border-color: rgba(52,224,161,.25); background: rgba(52,224,161,.04); }
+  .flow-label {
+    font-size: 12px; font-weight: 650; margin-bottom: 3px;
+  }
+  .flow-detail {
+    font-size: 10.5px; color: #63768f; line-height: 1.5;
+    font-family: ui-monospace, monospace;
+  }
+  .flow-detail .accent { color: #35d6f2; }
+  .flow-detail .warn { color: #ffd45e; }
+  .flow-detail .red { color: #ff3b5c; }
+  .flow-detail .green { color: #34e0a1; }
+  .flow-detail .orange { color: #ff9838; }
+
+  .flow-branch {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    margin-left: 48px; margin-bottom: 6px;
+  }
+  .flow-branch .flow-card { margin-bottom: 0; }
+
+  .section-divider {
+    height: 1px; background: linear-gradient(90deg, transparent, #1d2a3c 20%, #1d2a3c 80%, transparent);
+    margin: 36px 0 24px;
+  }
+
+  .footer {
+    margin-top: 40px; text-align: center; font-size: 10px; color: #3f5068;
+    letter-spacing: .08em;
+  }
+
+  /* Engine tag */
+  .eng {
+    display: inline-block; padding: 2px 6px; border-radius: 3px;
+    font-size: 9px; font-weight: 800; font-family: ui-monospace, monospace;
+    margin-right: 3px;
+  }
+  .eng-a { background: rgba(53,214,242,.13); color: #35d6f2; border: 1px solid rgba(53,214,242,.3); }
+  .eng-b { background: rgba(255,59,92,.13); color: #ff3b5c; border: 1px solid rgba(255,59,92,.3); }
+  .eng-c { background: rgba(255,152,56,.13); color: #ff9838; border: 1px solid rgba(255,152,56,.3); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="brand-mark"></div>
+  <div>
+    <div class="brand-name">PYROSCOPE</div>
+    <div class="brand-sub">System Architecture · Ethos Engineers</div>
+  </div>
+  <span class="synthetic">SYNTHETIC DATA</span>
+</div>
+
+<!-- ======================================================= PIPELINE -->
+<h2>Five-stage pipeline</h2>
+<div class="pipeline">
+
+  <div class="stage">
+    <span class="stage-num">1</span>
+    <div class="stage-title">Ingestion & Context Fusion</div>
+    <div class="stage-body">
+      <strong>NASA FIRMS</strong> NRT hotspot feed (VIIRS 375 m)<br>
+      <strong>OSM</strong> infrastructure tags → site registry seed<br>
+      <strong>Sentinel-2</strong> SWIR index (NHI)<br>
+      <strong>Sentinel-5P</strong> SO₂ column density<br>
+      <span class="tech">GeoJSON</span> <span class="tech">CSV</span> <span class="tech">Parquet</span>
+    </div>
+    <div class="arrow-between">
+      <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6l7-4v8z"/></svg>
+    </div>
+  </div>
+
+  <div class="stage">
+    <span class="stage-num">2</span>
+    <div class="stage-title">Geospatial Storage</div>
+    <div class="stage-body">
+      Spatial indexing + time-series tables<br>
+      <strong>Production:</strong> PostGIS + TimescaleDB<br>
+      <strong>Demo:</strong> SQLite + GeoPackage (same schema)<br>
+      <span class="tech">PostGIS</span> <span class="tech">SQLite</span> <span class="tech">H3</span>
+    </div>
+    <div class="arrow-between">
+      <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6l7-4v8z"/></svg>
+    </div>
+  </div>
+
+  <div class="stage">
+    <span class="stage-num">3</span>
+    <div class="stage-title">Analytical Core</div>
+    <div class="stage-body">
+      <span class="eng eng-a">A</span> <strong>Registry</strong> — ST-DBSCAN clustering<br>
+      <span class="eng eng-b">B</span> <strong>Classifier</strong> — LightGBM + S2 CNN<br>
+      <span class="eng eng-c">C</span> <strong>Anomaly</strong> — MAD z-score per site<br>
+      Decision router with full audit trail<br>
+      <span class="tech">scikit-learn</span> <span class="tech">LightGBM</span> <span class="tech">TreeSHAP</span>
+    </div>
+    <div class="arrow-between">
+      <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6l7-4v8z"/></svg>
+    </div>
+  </div>
+
+  <div class="stage">
+    <span class="stage-num">4</span>
+    <div class="stage-title">Serving Layer</div>
+    <div class="stage-body">
+      <strong>REST API</strong> — sites, detections, alerts, stats<br>
+      <strong>WebSocket</strong> — live replay stream<br>
+      Per-alert audit, explainability, ack<br>
+      <span class="tech">FastAPI</span> <span class="tech">uvicorn</span> <span class="tech">GeoJSON</span>
+    </div>
+    <div class="arrow-between">
+      <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6l7-4v8z"/></svg>
+    </div>
+  </div>
+
+  <div class="stage">
+    <span class="stage-num">5</span>
+    <div class="stage-title">Decision GIS Dashboard</div>
+    <div class="stage-body">
+      <strong>Map</strong> — MapLibre GL + deck.gl overlays<br>
+      <strong>Alerts</strong> — triage rail + detail panel<br>
+      <strong>Replay</strong> — playback at 500× real-time<br>
+      <span class="tech">React</span> <span class="tech">MapLibre</span> <span class="tech">deck.gl</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- ======================================================= FLOWCHART -->
+<div class="section-divider"></div>
+<h2>Decision flowchart — alert routing logic</h2>
+
+<div class="flowchart">
+  <div class="flow-grid">
+
+    <div class="flow-row">
+      <div class="flow-connector"><div class="flow-dot start"></div></div>
+      <div class="flow-card highlight">
+        <div class="flow-label">New FIRMS hotspot ingested</div>
+        <div class="flow-detail">VIIRS 375 m active fire detection · <span class="accent">FRP, TI4, TI5, confidence</span></div>
+      </div>
+    </div>
+
+    <div class="flow-row">
+      <div class="flow-connector"><div class="flow-dot decision"></div></div>
+      <div class="flow-card">
+        <div class="flow-label">Within 375 m of a known site?</div>
+        <div class="flow-detail"><span class="warn">375 m = VIIRS pixel footprint</span> · spatial join against site registry</div>
+      </div>
+    </div>
+
+    <div class="flow-branch">
+      <div class="flow-card">
+        <div class="flow-label" style="color:#34e0a1">YES → Inherit site class</div>
+        <div class="flow-detail">flare / kiln / mine / smelter<br>→ <span class="eng eng-c">C</span> <span class="orange">Engine C: compute MAD z-score</span></div>
+      </div>
+      <div class="flow-card">
+        <div class="flow-label" style="color:#ff3b5c">NO → Unregistered source</div>
+        <div class="flow-detail">→ <span class="eng eng-a">A</span> <span class="accent">Engine A: ST-DBSCAN cluster</span><br>eps = 375 m, temporal = 72 h</div>
+      </div>
+    </div>
+
+    <div class="flow-row">
+      <div class="flow-connector"><div class="flow-dot decision"></div></div>
+      <div class="flow-card">
+        <div class="flow-label">Engine C: z-score ≥ 5.0 OR centroid drift > 375 m?</div>
+        <div class="flow-detail"><span class="warn">z = (FRP − median) / MAD × 0.6745</span> · robust anomaly score per site baseline</div>
+      </div>
+    </div>
+
+    <div class="flow-branch">
+      <div class="flow-card">
+        <div class="flow-label" style="color:#34e0a1">YES → Anomaly detected</div>
+        <div class="flow-detail">→ <span class="eng eng-b">B</span> <span class="red">Engine B: classify accident vs routine</span></div>
+      </div>
+      <div class="flow-card ok-card">
+        <div class="flow-label" style="color:#34e0a1">NO → Within baseline</div>
+        <div class="flow-detail"><span class="green">NORMAL LOGGING</span> · audit trail recorded</div>
+      </div>
+    </div>
+
+    <div class="flow-row">
+      <div class="flow-connector"><div class="flow-dot decision"></div></div>
+      <div class="flow-card">
+        <div class="flow-label">Engine A: detections ≥ minPts (5)?</div>
+        <div class="flow-detail">ST-DBSCAN cluster density check · <span class="accent">spatial + temporal constraints</span></div>
+      </div>
+    </div>
+
+    <div class="flow-branch">
+      <div class="flow-card">
+        <div class="flow-label" style="color:#34e0a1">YES → New site</div>
+        <div class="flow-detail">Add to registry, learn baseline<br>→ <span class="eng eng-b">B</span> <span class="red">Engine B: classify</span></div>
+      </div>
+      <div class="flow-card">
+        <div class="flow-label" style="color:#ff9838">NO → Below minPts</div>
+        <div class="flow-detail">→ <span class="eng eng-b">B</span> <span class="red">Engine B: classify (fallback)</span></div>
+      </div>
+    </div>
+
+    <div class="flow-row">
+      <div class="flow-connector"><div class="flow-dot engine"></div></div>
+      <div class="flow-card">
+        <div class="flow-label"><span class="eng eng-b">B</span> Engine B — LightGBM classifier</div>
+        <div class="flow-detail">
+          18 features · <span class="accent">swir_nhi_delta</span>, frp_ratio, dist, persistence, SO₂<br>
+          TreeSHAP per-prediction explanation · threshold <span class="warn">0.10</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-branch">
+      <div class="flow-card alert-card">
+        <div class="flow-label" style="color:#ff3b5c">P(accident) ≥ threshold</div>
+        <div class="flow-detail"><span class="red">⚠ ALERT DISPATCHED</span><br>analyst queue + push notification<br>severity = ratio of trigger to threshold</div>
+      </div>
+      <div class="flow-card ok-card">
+        <div class="flow-label" style="color:#34e0a1">P(accident) < threshold</div>
+        <div class="flow-detail"><span class="green">NORMAL LOGGING</span><br>audit trail recorded, queryable</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="footer">
+  PYROSCOPE · Space-based industrial activity monitoring · Ethos Engineers · Smart India Hackathon 2026<br>
+  All data is SYNTHETIC and physically modelled. No real satellite imagery was used.
+</div>
+
+</body>
+</html>
