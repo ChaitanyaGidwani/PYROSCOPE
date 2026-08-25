@@ -350,7 +350,13 @@ if WEB_DIST.exists():
     @app.get("/app", include_in_schema=False)
     @app.get("/app/{path:path}", include_in_schema=False)
     def dashboard(path: str = "") -> FileResponse:
-        return FileResponse(WEB_DIST / "index.html")
+        # index.html must always revalidate. Its asset references are
+        # content-hashed, so a cached copy silently pins the browser to an old
+        # bundle -- you rebuild, reload, and see yesterday's UI with no error
+        # to explain it. The hashed assets themselves cache freely.
+        return FileResponse(WEB_DIST / "index.html", headers={
+            "Cache-Control": "no-cache, must-revalidate",
+        })
 
 
 @app.exception_handler(ValueError)

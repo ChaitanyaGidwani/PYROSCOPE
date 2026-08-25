@@ -70,10 +70,44 @@ web-build:  ## Build the dashboard bundle into web/dist/
 screenshots:  ## Capture all 7 deck screenshots (API must be running)
 	$(PY) scripts/capture_screenshots.py
 
+# --- build products the demo needs -----------------------------------------
+# Declared as real file targets so `make ensure` rebuilds only what is
+# actually missing. A fresh clone has none of these: data/ and web/dist/ are
+# gitignored, so `make demo` has to be able to produce them itself.
+DATASET := data/dataset_manifest.json
+MODEL   := data/engine_b_model.txt
+BUNDLE  := web/dist/index.html
+NODEMODS := web/node_modules
+
+$(DATASET):
+	@echo "-> dataset missing, generating (seed $(SEED))"
+	$(PY) scripts/generate_demo_data.py --seed $(SEED)
+
+$(MODEL): $(DATASET)
+	@echo "-> Engine B model missing, training"
+	$(PY) -m engines.classifier
+
+$(NODEMODS): web/package.json
+	@echo "-> installing dashboard dependencies"
+	cd web && npm install
+	@touch $(NODEMODS)
+
+$(BUNDLE): $(NODEMODS)
+	@echo "-> dashboard bundle missing, building"
+	cd web && npm run build
+
+.PHONY: ensure
+ensure: $(DATASET) $(MODEL) $(BUNDLE)  ## Build anything the demo needs that is missing
+	@echo "All demo artefacts present."
+
+.PHONY: preflight
+preflight:  ## Check this laptop is ready to demo offline
+	@$(PY) scripts/preflight.py --port $(PORT)
+
 .PHONY: demo
-demo: web-build  ## Build the dashboard, start the API, and open the browser
-	@echo "━━━ PYROSCOPE demo ━━━"
-	@echo "Starting API server on http://127.0.0.1:$(PORT)/app"
-	@echo "Press Ctrl+C to stop."
-	@(sleep 3 && open http://127.0.0.1:$(PORT)/app) &
+demo: ensure preflight  ## One command: build what is missing, verify, serve, open
+	@echo ""
+	@echo "PYROSCOPE demo -> http://127.0.0.1:$(PORT)/app"
+	@echo "Ctrl+C to stop."
+	@( $(PY) scripts/wait_and_open.py $(PORT) & )
 	$(PY) -m uvicorn api.main:app --host 127.0.0.1 --port $(PORT)

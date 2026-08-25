@@ -55,12 +55,26 @@ Defaults: **radius 375 m**, **z ≥ 5.0**, **minPts 5**. All three are tunable.
 The demo runs **fully offline**. No API keys, no network.
 
 ```bash
-make data      # regenerate the synthetic dataset (~2 s, reproducible)
-make train     # train Engine B, print held-out metrics
-make replay    # run the pipeline, write the audit trail and alert queue
-make api       # serve the API on :8000
-make test      # full test suite (73 tests)
-make verify    # all of the above, from a clean data/ directory
+make demo       # the whole thing: builds what is missing, serves, opens the browser
+make preflight  # is this laptop ready to demo offline? (checks, with fixes)
+```
+
+`make demo` works on a fresh clone. `data/` and `web/dist/` are gitignored, so
+it regenerates the dataset, trains Engine B and builds the dashboard when they
+are absent — about 10 seconds — then waits for the API to report ready before
+opening the browser.
+
+Individual steps, if you want them:
+
+```bash
+make ensure     # build only what is missing (dataset, model, bundle)
+make data       # regenerate the synthetic dataset (~2 s, reproducible)
+make train      # train Engine B, print held-out metrics
+make replay     # run the pipeline, write the audit trail and alert queue
+make api        # serve the API + dashboard on :8000
+make test       # full test suite (73 tests)
+make verify     # rebuild from a clean data/ directory, then validate
+make screenshots # recapture the seven 1920x1080 deck images (API must be up)
 ```
 
 On macOS, LightGBM's wheel links against the OpenMP runtime, which Apple does

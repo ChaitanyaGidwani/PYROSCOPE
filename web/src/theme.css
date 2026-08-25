@@ -423,3 +423,42 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .loading-bar { width: 210px; height: 3px; background: #131e2c; border-radius: 2px; overflow: hidden; margin: 16px auto 0; }
 .loading-bar i { display: block; height: 100%; width: 40%; background: var(--accent); animation: slide 1.15s ease-in-out infinite; }
 @keyframes slide { 0% { transform: translateX(-100%);} 100% { transform: translateX(250%);} }
+
+
+/* ------------------------------------------------------- responsive guard
+   The console is designed for 1920x1080 and is comfortable down to 1366x768,
+   which is what an internal-round projector usually is. These rules exist so
+   that a lower-resolution screen — or a presenter pressing Cmd+ to make text
+   carry to the back of the room — compresses the chrome instead of crushing
+   the map. The map keeps priority at every step; it is the thing being
+   demonstrated. */
+
+@media (max-width: 1500px) {
+  :root { --side-w: 248px; --rail-w: 348px; }
+  .kpi-val { font-size: 21px; }
+}
+
+@media (max-width: 1280px) {
+  :root { --side-w: 222px; --rail-w: 316px; }
+  .kpi-val { font-size: 18px; }
+  .kpi { padding: 9px 10px 8px; }
+  .kpi-sub { font-size: 9px; }
+  /* Drop the least load-bearing tile before the others become unreadable. */
+  .kpi:nth-child(6) { display: none; }
+  .bm-btn { padding: 6px 8px; font-size: 10px; }
+}
+
+@media (max-width: 1080px) {
+  .kpi:nth-child(5) { display: none; }
+  .brand-sub { display: none; }
+  .synthetic-badge { padding: 0 10px; }
+  .bookmarks { display: none; }        /* scrubber + transport still work */
+}
+
+@media (max-width: 900px) {
+  /* Last resort: give the map the room rather than showing three broken
+     columns. Filters are recoverable; an illegible map is not. */
+  .app { grid-template-columns: minmax(0, 1fr) var(--rail-w);
+         grid-template-areas: "kpi kpi" "map rail" "play play"; }
+  .area-side { display: none; }
+}
