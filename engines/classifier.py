@@ -445,8 +445,14 @@ def collect_features(data_dir: Path = DATA) -> Tuple[pd.DataFrame, np.ndarray, p
 
     det = load_detections(data_dir / "firms_detections.csv")
     reg = SiteRegistry.from_osm(data_dir / "osm_sites.geojson")
-    s2 = pd.read_csv(data_dir / "s2_swir_index.csv")
-    so2 = pd.read_csv(data_dir / "s5p_so2.csv")
+    # Co-signals are optional: a real-data bundle has detections and a
+    # registry but no Sentinel layers. The feature builder degrades those
+    # columns to zero, which is the honest reading -- no imagery is not the
+    # same as imagery showing nothing.
+    s2 = (pd.read_csv(data_dir / "s2_swir_index.csv")
+          if (data_dir / "s2_swir_index.csv").exists() else None)
+    so2 = (pd.read_csv(data_dir / "s5p_so2.csv")
+           if (data_dir / "s5p_so2.csv").exists() else None)
 
     router = Router(reg, classifier=None,
                     feature_builder=FeatureBuilder(reg, s2, so2),

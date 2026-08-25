@@ -100,6 +100,18 @@ $(BUNDLE): $(NODEMODS)
 ensure: $(DATASET) $(MODEL) $(BUNDLE)  ## Build anything the demo needs that is missing
 	@echo "All demo artefacts present."
 
+.PHONY: demo-real
+demo-real:  ## Serve the REAL bundle (589 OSM sites + 754 NASA FIRMS detections)
+	PYROSCOPE_DATA=data/real $(PY) -m uvicorn api.main:app --host 127.0.0.1 --port $(PORT)
+
+.PHONY: demo-hybrid
+demo-hybrid:  ## Serve the HYBRID bundle (real sites + real detections + injected incidents)
+	PYROSCOPE_DATA=data/hybrid $(PY) -m uvicorn api.main:app --host 127.0.0.1 --port $(PORT)
+
+.PHONY: demo-live
+demo-live:  ## Serve with the live NASA FIRMS poller enabled (needs network)
+	PYROSCOPE_LIVE=1 $(PY) -m uvicorn api.main:app --host 127.0.0.1 --port $(PORT)
+
 .PHONY: preflight
 preflight:  ## Check this laptop is ready to demo offline
 	@$(PY) scripts/preflight.py --port $(PORT)
