@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
@@ -24,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 
 from engines.router import OUTCOME_ALERT
 
+from .live import DEFAULT_INTERVAL_S, LiveFeed
 from .models import (AckRequest, AckResponse, Bookmark, HealthResponse,
                      StatsResponse)
 from .replay import DEFAULT_MAX_GAP_S, DEFAULT_SPEED, ReplayConfig, ReplaySession
@@ -32,6 +34,14 @@ from .spatial import (WORLD_BBOX, detections_to_geojson, parse_bbox, parse_time,
 from .state import STATE
 
 MAX_DETECTION_LIMIT = 20000
+
+# Study area, and the live feed that watches it. Polling is opt-in: set
+# PYROSCOPE_LIVE=1. The demo laptop runs offline, so the default is off and
+# the replay is what drives the console.
+STUDY_BBOX = (85.0, 22.0, 86.5, 23.2)
+LIVE = LiveFeed(STATE, STUDY_BBOX,
+                interval_s=int(os.environ.get("PYROSCOPE_LIVE_INTERVAL",
+                                              DEFAULT_INTERVAL_S)))
 
 
 @asynccontextmanager
@@ -42,7 +52,12 @@ async def lifespan(app: FastAPI):
     except Exception as exc:                                  # pragma: no cover
         STATE.load_error = str(exc)
         print("STARTUP FAILED: %s" % exc)
+    if os.environ.get("PYROSCOPE_LIVE") == "1" and STATE.ready:
+        await LIVE.start()
+        print("Live FIRMS feed: %s" % ("polling every %ds" % LIVE.interval_s
+                                       if LIVE.enabled else "disabled — %s" % LIVE.error))
     yield
+    await LIVE.stop()
 
 
 app = FastAPI(
@@ -89,6 +104,9 @@ def index() -> Dict[str, Any]:
             "GET  /api/bookmarks": "named demo jump points",
             "GET  /api/spatial/sql": "SQL executed, and the PostGIS it ports to",
             "WS   /ws/live": "replay stream; ?speed=&seek=&bookmark=",
+            "GET  /api/live/status": "live NASA FIRMS feed status",
+            "POST /api/live/poll": "force an immediate FIRMS poll",
+            "WS   /ws/realtime": "live FIRMS feed (real near-real-time data)",
         },
     }
 
@@ -271,6 +289,55 @@ def get_spatial_sql() -> Dict[str, str]:
 
 
 # =====================================================================
+# =====================================================================
+# Live NASA FIRMS feed  (real data, near-real-time)
+# =====================================================================
+@app.get("/api/live/status", tags=["live"], summary="Live FIRMS feed status")
+def live_status() -> Dict[str, Any]:
+    """Whether the poller is running, when it last ran, and what it found.
+
+    Reports counts even when nothing arrived: over a monsoon month this area
+    goes quiet for days at a time, and a silent feed must be distinguishable
+    from a dead one."""
+    return LIVE.status()
+
+
+@app.post("/api/live/poll", tags=["live"], summary="Force an immediate FIRMS poll")
+async def live_poll() -> Dict[str, Any]:
+    """Poll now rather than waiting out the interval."""
+    if not LIVE.enabled:
+        raise HTTPException(status_code=503,
+                            detail=LIVE.error or "live feed disabled; start with PYROSCOPE_LIVE=1")
+    return await LIVE.poll_now()
+
+
+@app.websocket("/ws/realtime")
+async def ws_realtime(ws: WebSocket) -> None:
+    """Subscribe to the live FIRMS feed.
+
+    Distinct from /ws/live, which replays the historical window. This one
+    emits only what the satellites have actually just seen.
+    """
+    await ws.accept()
+    if not LIVE.enabled:
+        await ws.send_text(json.dumps({
+            "type": "error",
+            "message": LIVE.error or "live feed disabled; start with PYROSCOPE_LIVE=1"}))
+        await ws.close()
+        return
+    q = LIVE.subscribe()
+    try:
+        await ws.send_text(json.dumps({"type": "hello", "mode": "realtime",
+                                       "status": LIVE.status()}, default=_jsonable))
+        while True:
+            msg = await q.get()
+            await ws.send_text(json.dumps(msg, default=_jsonable))
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        LIVE.unsubscribe(q)
+
+
 @app.websocket("/ws/live")
 async def ws_live(
     ws: WebSocket,

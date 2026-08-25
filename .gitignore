@@ -35,10 +35,12 @@ web/dist/
 web/.vite/
 npm-debug.log*
 
-# Secrets — the demo needs none, keep it that way
+# Secrets. The FIRMS map key is a credential: it lives in .firms_key or the
+# FIRMS_MAP_KEY environment variable, and never in the repo.
 .env
 .env.*
 *.key
+.firms_key
 
 # OS / editor
 .DS_Store

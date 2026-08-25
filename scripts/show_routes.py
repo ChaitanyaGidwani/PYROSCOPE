@@ -17,10 +17,14 @@ def main() -> int:
         path = getattr(r, "path", None)
         if not path or path.startswith(("/openapi", "/docs", "/redoc")):
             continue
+        endpoint = getattr(r, "endpoint", None)
+        if endpoint is None:                  # StaticFiles mounts have no endpoint
+            rows.append(("MOUNT", path, "static files"))
+            continue
         methods = getattr(r, "methods", None)
         verb = "WS" if methods is None else ",".join(sorted(methods - {"HEAD"}))
         doc = (getattr(r, "summary", None)
-               or (r.endpoint.__doc__ or "").strip().split("\n")[0]
+               or (endpoint.__doc__ or "").strip().split("\n")[0]
                or "")
         rows.append((verb, path, doc))
 

@@ -72,8 +72,12 @@ class AppState:
     # -----------------------------------------------------------------
     def load(self) -> None:
         d = self.data_dir
-        missing = [f for f in ("firms_detections.csv", "osm_sites.geojson",
-                               "s2_swir_index.csv", "s5p_so2.csv") if not (d / f).exists()]
+        # S2/S5P are co-signals, not prerequisites. A real-data bundle has the
+        # detections and the registry but no ancillary layers, and the feature
+        # builder already degrades to zero for a missing index -- which is the
+        # honest behaviour: absence of imagery is not evidence of calm.
+        missing = [f for f in ("firms_detections.csv", "osm_sites.geojson")
+                   if not (d / f).exists()]
         if missing:
             self.load_error = ("Missing dataset files: %s. Run `make data`."
                                % ", ".join(missing))
@@ -87,14 +91,17 @@ class AppState:
         self.window_start, self.window_end = self.store.time_bounds()
 
         # Shared, immutable across replay sessions.
-        self.s2_df = pd.read_csv(d / "s2_swir_index.csv")
-        self.so2_df = pd.read_csv(d / "s5p_so2.csv")
+        self.s2_df = (pd.read_csv(d / "s2_swir_index.csv")
+                      if (d / "s2_swir_index.csv").exists() else None)
+        self.so2_df = (pd.read_csv(d / "s5p_so2.csv")
+                       if (d / "s5p_so2.csv").exists() else None)
         self.s2_index = S2Index(self.s2_df)
         self.so2_index = SO2Index(self.so2_df)
         self.classifier = AccidentClassifier.load()
 
-        self.incidents = {r["incident_id"]: r for r in json.loads(
+        self.incidents = ({r["incident_id"]: r for r in json.loads(
             (d / "incidents_truth.json").read_text())["incidents"]}
+            if (d / "incidents_truth.json").exists() else {})
         self.truth = (pd.read_csv(d / "ground_truth.csv", keep_default_na=False)
                       .set_index("id") if (d / "ground_truth.csv").exists() else None)
         self.metrics = (json.loads(METRICS_PATH.read_text())
@@ -142,7 +149,7 @@ class AppState:
         for v in self.site_series.values():
             v.sort(key=lambda r: r["t"])
 
-    def site_detail(self, site_id: str) -> Optional[Dict[str, Any]]:
+    def site_detail(self, site_id: str) -> Optional[Dict[str, Any]]:  # noqa: C901
         """Everything the detail panel plots: FRP history, the baseline band,
         the alert instants, and the two co-signals."""
         site = self.registry.sites.get(site_id)
@@ -152,8 +159,8 @@ class AppState:
 
         # Sentinel-2 SWIR at the nearest imaged target.
         swir: List[Dict[str, Any]] = []
-        tgt = self.s2_index._nearest(site.centroid_lon, site.centroid_lat) \
-            if self.s2_index.ok else None
+        tgt = (self.s2_index._nearest(site.centroid_lon, site.centroid_lat)
+               if self.s2_index.ok and self.s2_df is not None else None)
         if tgt:
             sub = self.s2_df[self.s2_df["site_id"] == tgt].sort_values("date")
             swir = [{"date": r.date, "nhi_swir": float(r.nhi_swir),
@@ -452,4 +459,7 @@ class AppState:
                 "rate": round(n_false / n_routine, 6) if n_routine else None}
 
 
-STATE = AppState()
+# `PYROSCOPE_DATA=data/real make api` serves the real OSM + FIRMS bundle
+# instead of the synthetic one. Same engines, same endpoints.
+import os as _os
+STATE = AppState(Path(_os.environ.get("PYROSCOPE_DATA", DATA)))
